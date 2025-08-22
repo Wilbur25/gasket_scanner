@@ -1,37 +1,53 @@
 @echo off
-setlocal enableextensions enabledelayedexpansion
-cd /d "%~dp0"
+setlocal
 
-set VENV=.venv
-set PYEXE=%VENV%\Scripts\python.exe
+REM ===== Go to script folder =====
+cd /d %~dp0
 
-REM Create venv if missing
-if not exist "%PYEXE%" (
-  echo [1/3] Creating virtual environment...
-  where python >nul 2>&1
-  if errorlevel 1 (
-    where py >nul 2>&1
-    if errorlevel 1 (
-      echo Python not found. Install Python 3.11+ from https://www.python.org and re-run.
-      pause
-      exit /b 1
-    )
-    py -m venv "%VENV%"
+set "APP=app_simple.py"
+
+if not exist "%APP%" (
+  echo [ERROR] "%APP%" not found in %cd%
+  echo Make sure app_simple.py is in this folder.
+  pause
+  exit /b 1
+)
+
+REM ===== Ensure virtual env exists =====
+if not exist ".venv\Scripts\python.exe" (
+  echo [INFO] Creating virtual environment...
+  where py >nul 2>&1
+  if %errorlevel%==0 (
+    py -3 -m venv .venv
   ) else (
-    python -m venv "%VENV%"
+    python -m venv .venv
   )
 )
 
-echo [2/3] Installing/Updating dependencies...
-"%PYEXE%" -m pip install --upgrade pip
-"%PYEXE%" -m pip install -r requirements.txt
-if errorlevel 1 (
-  echo Pip hiccup detected. Trying OpenCV headless fallback...
-  "%PYEXE%" -m pip install opencv-python-headless
+if not exist ".venv\Scripts\python.exe" (
+  echo [ERROR] Could not create .venv. Install Python 3 and add it to PATH.
+  pause
+  exit /b 1
 )
 
-echo [3/3] Launching app...
-"%PYEXE%" -m streamlit run app.py
+REM ===== Activate venv =====
+call .venv\Scripts\activate
+
+REM ===== Install deps =====
+echo [INFO] Upgrading pip...
+python -m pip install --upgrade pip
+
+if exist "requirements.txt" (
+  echo [INFO] Installing from requirements.txt...
+  pip install -r requirements.txt
+) else (
+  echo [INFO] Installing standard dependencies...
+  pip install streamlit opencv-python numpy pillow ezdxf shapely
+)
+
+REM ===== Run Simple UI =====
 echo.
-echo If the window closes instantly, run this .bat from a Command Prompt to see errors.
+echo [INFO] Launching Simple UI: %APP%
+streamlit run "%APP%"
+echo.
 pause
